@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0c0a">
+<meta name="robots" content="noindex">
+<title>for babi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0c0a;
+    --fg: #e8dcc4;      /* beige phosphor */
+    --dim: #8c8270;
+    --faint: #4a443a;
+    --white: #f7f3ea;
+    --yellow: #f3cf5a;
+    --pink: #f2a3b5;
+    --sage: #94ab86;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --pixel: "VT323", "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); overscroll-behavior: none; }
+  body { font-family: var(--mono); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+  body.locked { overflow: hidden; height: 100%; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+
+  /* CRT feel */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 100;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.18) 2px 3px);
+    mix-blend-mode: multiply;
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 101;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%);
+  }
+
+  .screen { position: fixed; inset: 0; z-index: 10; transition: opacity .6s ease; }
+  .gone { opacity: 0; pointer-events: none; }
+
+  /* ---------- terminal / login ---------- */
+  #term { padding: max(20px, env(safe-area-inset-top)) 18px 20px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; cursor: text; }
+  #termout { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: clamp(11.5px, 3.3vw, 15px); line-height: 1.55; text-shadow: 0 0 6px rgba(232,220,196,.35); }
+  #termout .ok { color: var(--sage); }
+  #termout .warn { color: var(--yellow); }
+  #termout .err { color: var(--pink); }
+  #termout .dim { color: var(--dim); }
+  .cur { display: inline-block; width: .62em; background: var(--fg); animation: blink 1s steps(1) infinite; color: transparent; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #pw { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; color: transparent; caret-color: transparent; background: transparent; cursor: text; }
+
+  /* ---------- dialogue ---------- */
+  #talk { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(18px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); cursor: pointer; user-select: none; }
+  #link { margin: 18vh 0 0; font-size: clamp(14px, 4.4vw, 20px); line-height: 1.5; text-align: center; white-space: pre; color: var(--fg); text-shadow: 0 0 8px rgba(232,220,196,.35); }
+  #link .h { color: var(--pink); text-shadow: 0 0 10px rgba(242,163,181,.8); }
+  #link .d { color: var(--dim); }
+  #box, #fbox { position: relative; width: 100%; max-width: 680px; min-height: 9.2em; background: #000; border: 3px solid var(--white); padding: 16px 18px 22px; font-family: var(--pixel); font-size: clamp(22px, 6.2vw, 30px); line-height: 1.15; color: var(--white); }
+  #boxtext, #fboxtext { padding-left: 1.1em; text-indent: -1.1em; }
+  #boxtext .h, #fboxtext .h, #lettertext .h { visibility: hidden; }
+  #next { position: absolute; right: 14px; bottom: 6px; font-size: .8em; opacity: 0; }
+  #next.on { opacity: 1; animation: bob .7s ease-in-out infinite alternate; }
+  @keyframes bob { to { transform: translateY(4px); } }
+
+  /* ---------- bouquet stage ---------- */
+  #bouquet { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; opacity: 0; transition: opacity .5s ease; transform-origin: 50% 40%; will-change: transform; }
+  #bouquet.on { opacity: 1; }
+  #bouquet.pulse { animation: pulse 1.6s ease-out; }
+  @keyframes pulse { 0% { filter: brightness(2.2) saturate(1.4); } 100% { filter: none; } }
+  #scroller { position: relative; z-index: 2; }
+  #grow { height: 420vh; }
+  #wins { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+  .win2 { position: absolute; width: min(58vw, 250px); background: rgba(13,12,10,.93); border: 1px solid var(--fg);
+    box-shadow: 4px 4px 0 rgba(232,220,196,.14), 0 10px 30px rgba(0,0,0,.6); pointer-events: auto;
+    transform: scale(.04, .02); opacity: 0; transition: opacity .15s; }
+  .win2.open { animation: winOpen .45s cubic-bezier(.2,.9,.3,1.15) forwards; }
+  .win2.closing { animation: winClose .38s ease-in forwards; }
+  @keyframes winOpen { 0% { transform: scale(.04, .02); opacity: 1; } 45% { transform: scale(1, .02); opacity: 1; } 100% { transform: scale(1, 1); opacity: 1; } }
+  @keyframes winClose { 0% { transform: scale(1, 1); opacity: 1; } 55% { transform: scale(1, .02); opacity: 1; } 100% { transform: scale(0, .02); opacity: 0; } }
+  .win2 .wb { display: flex; justify-content: space-between; align-items: center; background: var(--fg); color: var(--bg); font-size: 10.5px; padding: 2px 4px 2px 7px; }
+  .win2 .wb button { color: var(--bg); font-size: 12px; padding: 2px 6px; line-height: 1; }
+  .win2 .wt { padding: 8px 9px 10px; font-size: 12px; line-height: 1.45; color: var(--fg); white-space: pre-wrap; min-height: 2.9em; }
+  .win2 .wt .cur { width: .55em; }
+  .hud { position: fixed; z-index: 5; left: 14px; right: 14px; font-size: 11.5px; line-height: 1.5; color: var(--dim); pointer-events: none; transition: opacity .5s; }
+  #notes { right: 76px; top: max(14px, env(safe-area-inset-top)); color: var(--fg); font-size: 12.5px; min-height: 1.5em; text-shadow: 0 0 6px rgba(232,220,196,.3); }
+  #status { bottom: max(12px, env(safe-area-inset-bottom)); white-space: pre; }
+  #hint small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--dim); }
+  #hint { position: fixed; z-index: 5; left: 0; right: 0; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 44px); text-align: center; font-size: 13px; color: var(--fg); animation: bob .9s ease-in-out infinite alternate; transition: opacity .5s; pointer-events: none; }
+  #mute { position: fixed; z-index: 20; top: max(10px, env(safe-area-inset-top)); right: 12px; font-size: 11px; color: var(--dim); padding: 6px 4px; }
+
+  /* ---------- envelope ---------- */
+  #mail { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 0 max(28px, env(safe-area-inset-bottom)); }
+  #env { --fs: clamp(11px, 4.1vw, 18px); --lh: 1.12; font-size: var(--fs); position: relative; width: 33ch; height: calc(var(--lh) * 1em * 21); cursor: pointer; user-select: none; }
+  #env pre { position: absolute; left: 0; margin: 0; line-height: var(--lh); font-family: var(--mono); white-space: pre; }
+  #env .row { top: calc(var(--lh) * 1em * var(--r)); }
+  #env .solid { background: var(--bg); }
+  #env .hh { display: inline-block; width: 1ch; text-align: center; color: var(--pink); text-shadow: 0 0 8px rgba(242,163,181,.8); }
+  #flapUp { color: var(--dim); }
+  #paper { left: 3ch !important; color: var(--white); transition: transform 1.1s cubic-bezier(.2,.8,.2,1); }
+  #paper.out { transform: translateY(calc(var(--lh) * -1em * 8.5)); }
+  #env.wiggle { animation: wiggle 2.4s ease-in-out infinite; }
+  @keyframes wiggle { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-2deg); } 88% { transform: rotate(2deg); } 92% { transform: rotate(-1deg); } }
+  #tap { margin: 14px 0 0; font-size: 12.5px; color: var(--dim); min-height: 1.5em; }
+  #ending { margin: 6px 16px 0; font-size: 12px; color: var(--dim); text-align: center; min-height: 1.5em; }
+
+  /* ---------- letter ---------- */
+  #letter { position: fixed; inset: 0; z-index: 30; background: rgba(8,7,6,.9); display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); transition: opacity .5s; }
+  #letter .win { width: 100%; max-width: 620px; max-height: 100%; display: flex; flex-direction: column; border: 1px solid var(--fg); background: var(--bg); box-shadow: 0 0 40px rgba(232,220,196,.12); animation: open .5s cubic-bezier(.2,.8,.2,1); }
+  @keyframes open { from { transform: scale(.85) translateY(30px); opacity: 0; } }
+  #letter .bar { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px dashed var(--faint); font-size: 12px; color: var(--dim); }
+  #lettertext { position: relative; padding: 18px 18px 8px; overflow-y: auto; white-space: pre-wrap; font-size: clamp(13.5px, 3.7vw, 16px); line-height: 1.7; color: var(--white); }
+  #letter .foot { padding: 8px 12px 12px; text-align: right; font-size: 12.5px; min-height: 2.4em; }
+  #closeL { color: var(--fg); opacity: 0; transition: opacity .6s; }
+  #closeL.on { opacity: 1; }
+  #np { position: fixed; z-index: 20; top: calc(max(10px, env(safe-area-inset-top)) + 26px); right: 12px; font-size: 10.5px; color: var(--dim); pointer-events: none; text-align: right; transition: opacity .6s; }
+  #np.need { pointer-events: auto; color: var(--yellow); animation: bob .7s ease-in-out infinite alternate; }
+  #more { margin: 22px 0 0; font-size: 13px; color: var(--fg); animation: bob .9s ease-in-out infinite alternate; }
+  #flash { position: fixed; inset: 0; z-index: 90; background: var(--white); pointer-events: none; opacity: 0; }
+  #flash.go { animation: flash 1.1s ease-out; }
+  @keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+  #bouquet.dim { opacity: .12; }
+  #finale { position: relative; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: max(40px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom)); }
+  #fbox { min-height: 7.5em; }
+  #count { text-align: center; width: 100%; }
+  #ctitle { margin: 0 0 18px; font-family: var(--pixel); font-size: clamp(24px, 7vw, 38px); color: var(--white); text-shadow: 0 0 12px rgba(247,243,234,.35); }
+  #digits { margin: 0 auto; font-size: min(calc(84vw / 37 / 0.62), 24px); line-height: 1; color: var(--fg); text-shadow: 0 0 10px rgba(232,220,196,.45); }
+  #digits .s { color: var(--pink); text-shadow: 0 0 12px rgba(242,163,181,.7); }
+  #digits .b { color: var(--dim); }
+  #clock { display: inline-block; }
+  #dlabels { position: relative; height: 18px; margin-top: 10px; }
+  #dlabels span { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; color: var(--dim); }
+  #pair { margin: 26px 0 0; font-size: clamp(15px, 4.6vw, 20px); color: var(--dim); }
+  #pair .h { color: var(--pink); }
+  #csub { margin: 14px 0 0; font-size: 12px; color: var(--dim); }
+  #memories { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 12vh; padding: 14vh 0 10vh; }
+  #memhead { margin: 0; width: min(86vw, 440px); font-size: 12.5px; line-height: 1.6; color: var(--fg); white-space: pre-wrap; min-height: 3.2em; }
+  #memhead .dim { color: var(--dim); }
+  .mem { width: min(86vw, 440px); border: 1px solid var(--faint); background: var(--bg); box-shadow: 0 18px 50px rgba(0,0,0,.6), 0 0 30px rgba(232,220,196,.05);
+    opacity: 0; transform: rotate(var(--rot)) translateY(40px); transition: opacity .8s ease, transform 1s cubic-bezier(.2,.8,.2,1); }
+  .mem.in { opacity: 1; transform: rotate(var(--rot)) translateY(0); }
+  .mem .bar { display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px dashed var(--faint); font-size: 10.5px; color: var(--dim); }
+  .mem .ph { position: relative; aspect-ratio: var(--ar); background: #050505; overflow: hidden; }
+  .mem canvas, .mem img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .mem img { object-fit: cover; clip-path: inset(0 0 100% 0); filter: saturate(0) brightness(1.5) contrast(.8) sepia(.4);
+    transition: clip-path 1.8s cubic-bezier(.6,0,.2,1), filter 2.6s ease .8s; }
+  .mem.dev img { clip-path: inset(0 0 0 0); filter: none; }
+  .mem .cap { padding: 10px 12px 14px; font-size: 13px; line-height: 1.5; min-height: 3em; color: var(--fg); }
+  .mem .cap .h { visibility: hidden; }
+  #memend { font-size: 13px; color: var(--fg); animation: bob .9s ease-in-out infinite alternate; }
+  .err-screen { padding: 24px; color: var(--pink); }
+</style>
+</head>
+<body class="locked">
+
+<canvas id="bouquet" aria-label="an ascii bouquet of carnations"></canvas>
+
+<section id="term" class="screen">
+  <pre id="termout"></pre>
+  <input id="pw" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="passphrase">
+</section>
+
+<section id="talk" class="screen gone" aria-live="polite">
+  <pre id="link"></pre>
+  <div id="box"><div id="boxtext"></div><span id="next">▼</span></div>
+</section>
+
+<button id="mute" hidden>[ ♪ on ]</button>
+<div id="np" hidden></div>
+<div id="flash"></div>
+<div id="notes" class="hud"></div>
+<div id="status" class="hud"></div>
+<div id="hint" hidden>scroll to grow it ↓<small>or just watch it grow, like us.</small></div>
+<div id="wins"></div>
+
+<main id="scroller" hidden>
+  <div id="grow"></div>
+  <section id="mail">
+    <div id="env" role="button" aria-label="open the letter"></div>
+    <p id="tap"></p>
+    <p id="ending"></p>
+    <p id="more" hidden>there's more ↓</p>
+  </section>
+  <section id="memories" hidden>
+    <pre id="memhead"></pre>
+    <div id="memlist" style="display:contents"></div>
+    <p id="memend" hidden>one more thing ↓</p>
+  </section>
+  <section id="finale" hidden>
+    <div id="fbox"><div id="fboxtext"></div></div>
+    <div id="count" hidden>
+      <p id="ctitle"></p>
+      <div id="clock"><pre id="digits"></pre><div id="dlabels"></div></div>
+      <pre id="pair"></pre>
+      <p id="csub"></p>
+    </div>
+  </section>
+</main>
+
+<div id="letter" hidden>
+  <div class="win">
+    <div class="bar"><span id="ltitle"></span><span>utf-8 · ♥</span></div>
+    <div id="lettertext"></div>
+    <div class="foot"><button id="closeL">[ close ]</button></div>
+  </div>
+</div>
+
+<noscript><p class="err-screen">this page needs javascript, babi.</p></noscript>
+
+<script>
+/* ================= config (not secret) ================= */
+const AUTH = /*AUTH*/[{"q":"what goes best with bacon?","locks":[{"salt":"umcL6LLUuDJz5t/h2LZpFA==","iv":"HvD0tstsSbiuZHj1","ct":"qE+WiSilsOahq9eUuwMUpAG8iO1NzeeVM9Gshb3xHQpkZPZoML3Y8KR/6gzg+JUD"},{"salt":"J58M/JW82md2dD63cZjxfg==","iv":"mAdlSsuaTJ4QKr2f","ct":"zKN+qJG8ocmq6lwXFq+VUSj/PC3trKEMwztjrfTDXivkeXHBUI/3Gr6DasU/Bg5t"},{"salt":"Pa9p0WoN9ltLoXngaseDLQ==","iv":"W8qYH1ODkm1aYuQC","ct":"kpQRYBnI8AQJOFMuL+N1xWLwCBJgWs/71XfW62cv6OyNLFK5NVEEVxN4gLvSMDkh"},{"salt":"NHS9PF1pZT3OERU2+rnHRw==","iv":"ksOkyt1VlnkQXx0K","ct":"zcaC+E0bBfX/s9YLtuNAakKtID77ZRPNEoQWSUn4pwNVXSuYN+VYolBaeECLhfB5"},{"salt":"oPh1Nb5bazv1NSC39WVABg==","iv":"r9MfSsCLY46rdWGn","ct":"f4okDdhqoilS7cTOri09qP8o6QBk+yYybms5WeOUcw3G96SswUCOmyRLWgS6O7YO"}],"reply":"","denials":["eggs? classic. but no.","access denied: wrong vegetable.","think fluffier. whiter. cuter.","hint: kallie______"]},{"q":"if we were a song, what would it be?","open":"2arCq/+h+Zf4oH5odw7risVuewCxVV8bborGbclnz0s=","mustInclude":[],"reply":"i mean sure, but i was thinking more \"the perfect pair\" by beabadoobee. (because we are, hello?)","denials":[]},{"q":"okay, last question. who do you love most?","open":"91CLV+Z19bSK8q+yAd+IzQoiaK5O4OzGmZAbBfE4OGU=","mustInclude":["you","ikaw","babi","cole","sprout","bacon","🥓","him"],"reply":"most la? kidding. either ways, i love you more than anyone bi.","denials":["hmm?? try that again. 😤","wrong answer, kallieflower.","hint: he made you this website."]}]/*END*/;      // login questions, filled in by build.mjs from auth.json
+// the bouquet. type: "c" carnation, "r" rose, "t" tulip. colour: white | beige | yellow | pink
+const FLOWERS = {
+  center: ["r", "pink"],
+  ring: [["c", "beige"], ["t", "yellow"], ["c", "white"], ["r", "beige"], ["t", "pink"], ["c", "yellow"]],
+  outer: [["c", "white"], ["t", "white"], ["r", "yellow"]],
+};
+// music cue points, in seconds of each file
+const MUSIC = {
+  roses: { bloomAt: 153.12 },               // coming up roses: the hit right after the breath at ~2:32
+  finale: { offset: 70, dropAt: 143.1 },    // blessed: file starts at 1:10; the drop lands at 2:23.1
+};
+const PAYLOAD = /*PAYLOAD*/{"iter":150000,"iv":"WlCchJ35v799TG/L","ct":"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","audio":{"roses":{"file":"roses.txt","iv":"dMzC7PcGiTki9t7U"},"letter":{"file":"letter.txt","iv":"py0bTalD4L4OB7B7"},"finale":{"file":"finale.txt","iv":"QnPJPmizq/Y2SGJ0"}},"photos":{"file":"photos.txt","iv":"luo/qML13BtZb3AY"}}/*END*/; // filled in by build.mjs
+
+/* ================= helpers ================= */
+const $ = (s) => document.querySelector(s);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+/* ================= sound ================= */
+let actx = null, muted = false;
+function audio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (actx.state === "suspended") actx.resume();
+  return actx;
+}
+function tone(freq, { type = "square", vol = 0.03, dur = 0.06, at = 0 } = {}) {
+  if (muted) return;
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const blip = (f = 540) => tone(f * (0.95 + Math.random() * 0.1), { vol: 0.028, dur: 0.05 });
+const key = () => tone(180 + Math.random() * 60, { type: "triangle", vol: 0.05, dur: 0.03 });
+function chime(notes = [523.25, 659.25, 783.99, 1046.5], gap = 0.09) {
+  notes.forEach((f, i) => tone(f, { type: "triangle", vol: 0.06, dur: 0.9, at: i * gap }));
+}
+let musicBus = null, KEY = null;
+const tracks = {}, wanted = new Set();
+const TITLES = { roses: "coming_up_roses.mp3", letter: "all_i_need_to_hear.mp3", finale: "blessed.mp3" };
+const SILENT = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+const audioEls = {};
+for (const n of ["roses", "letter", "finale"]) { const el = new Audio(); el.preload = "auto"; el.setAttribute("playsinline", ""); audioEls[n] = el; }
+// start downloading the (encrypted) songs straight away
+const prefetch = {};
+if (PAYLOAD && PAYLOAD.audio) for (const [n, v] of Object.entries(PAYLOAD.audio)) prefetch[n] = fetch(v.file).then((r) => (r.ok ? r.text() : null)).then((t) => (t ? Uint8Array.from(atob(t.trim()), (c) => c.charCodeAt(0)) : null)).catch(() => null);
+
+const photosFetch = PAYLOAD && PAYLOAD.photos ? fetch(PAYLOAD.photos.file).then((r) => (r.ok ? r.text() : null)).then((t) => (t ? Uint8Array.from(atob(t.trim()), (c) => c.charCodeAt(0)) : null)).catch(() => null) : null;
+let primed = false;
+function prime() {
+  audio();
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+  if (primed) return; primed = true;
+  for (const el of Object.values(audioEls)) { if (!el.src) { el.src = SILENT; el.play().then(() => el.pause()).catch(() => {}); } }
+}
+addEventListener("pointerdown", () => {
+  prime();
+  for (const n of wanted) { const t = tracks[n]; if (t && t.el.paused && !t.el.ended) t.el.play().then(() => $("#np").classList.remove("need")).catch(() => {}); }
+}, true);
+addEventListener("keydown", prime, true);
+
+const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function loadTrack(n) {
+  if (tracks[n]) return tracks[n];
+  if (!prefetch[n] || !KEY) return null;
+  const buf = await prefetch[n]; if (!buf) return null;
+  let pt; try { pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(PAYLOAD.audio[n].iv) }, KEY, buf); } catch (e) { return null; }
+  const el = audioEls[n];
+  el.src = URL.createObjectURL(new Blob([pt], { type: "audio/mpeg" }));
+  const t = { el, gain: null, lp: null };
+  const a = audio();
+  if (a) {
+    try {
+      if (!musicBus) { musicBus = a.createGain(); musicBus.connect(a.destination); musicBus.gain.value = muted ? 0 : 1; }
+      const src = a.createMediaElementSource(el);
+      t.lp = a.createBiquadFilter(); t.lp.type = "lowpass"; t.lp.frequency.value = 20000; t.lp.Q.value = 0.5;
+      t.gain = a.createGain();
+      src.connect(t.lp).connect(t.gain).connect(musicBus);
+    } catch (e) { t.gain = null; t.lp = null; }
+  }
+  tracks[n] = t;
+  return t;
+}
+let npTimer = null;
+function npShow(text) {
+  const np = $("#np"); np.hidden = false; np.classList.remove("need");
+  clearInterval(npTimer); let i = 0;
+  npTimer = setInterval(() => { np.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(npTimer); }, 30);
+}
+// fade in from "the next room": volume up while a low-pass filter opens
+async function playTrack(n, fade = 1, muffled = false) {
+  const t = await loadTrack(n); if (!t) return null;
+  wanted.add(n);
+  const now = actx ? actx.currentTime : 0;
+  if (t.gain) { const g = t.gain.gain; g.cancelScheduledValues(now); g.setValueAtTime(0.0001, now); g.exponentialRampToValueAtTime(1, now + fade); }
+  if (t.lp) { const f = t.lp.frequency; f.cancelScheduledValues(now); f.setValueAtTime(muffled ? 500 : 20000, now); if (muffled) f.exponentialRampToValueAtTime(20000, now + fade * 1.3); }
+  npShow("▸ now playing: " + TITLES[n]);
+  try { await t.el.play(); }
+  catch (e) { const np = $("#np"); clearInterval(npTimer); np.textContent = "♪ tap for music"; np.classList.add("need"); }
+  return t;
+}
+// fade out into "the next room": volume down while the sound gets muffled
+function fadeOut(n, dur = 1.8) {
+  wanted.delete(n);
+  const t = tracks[n]; if (!t || t.el.paused) return;
+  const now = actx ? actx.currentTime : 0;
+  if (t.gain) { const g = t.gain.gain; g.cancelScheduledValues(now); g.setValueAtTime(Math.max(g.value, 0.0001), now); g.exponentialRampToValueAtTime(0.0001, now + dur); }
+  if (t.lp) { const f = t.lp.frequency; f.cancelScheduledValues(now); f.setValueAtTime(f.value, now); f.exponentialRampToValueAtTime(350, now + dur * 0.8); }
+  npShow("◂ fading out: " + TITLES[n]);
+  setTimeout(() => t.el.pause(), dur * 1000 + 60);
+}
+// song position in seconds; falls back to a wall clock if the song can't play
+function songClock(n, fallbackStart) {
+  const t0 = performance.now();
+  return () => {
+    const t = tracks[n];
+    if (t && (t.el.currentTime > 0 || !t.el.paused)) return t.el.currentTime;
+    return fallbackStart + (performance.now() - t0) / 1000;
+  };
+}
+
+$("#mute").addEventListener("click", (e) => {
+  e.stopPropagation(); muted = !muted;
+  $("#mute").textContent = muted ? "[ ♪ off ]" : "[ ♪ on ]";
+  if (musicBus) musicBus.gain.value = muted ? 0 : 1;
+  else for (const el of Object.values(audioEls)) el.muted = muted;
+});
+
+/* ================= 1. terminal + password ================= */
+const out = $("#termout"), pw = $("#pw");
+let termText = "", promptOn = false, busy = false, fails = 0, rosesStart = null, step = 0;
+const shares = [];
+const qLine = () => `[ ?? ] ${step + 1}/${AUTH.length} · ${AUTH[step].q}\n> `;
+
+function paint(s) {
+  return esc(s)
+    .replace(/\[ ok \]/g, '<span class="ok">[ ok ]</span>')
+    .replace(/\[ !! \]/g, '<span class="warn">[ !! ]</span>')
+    .replace(/\[ xx \]/g, '<span class="err">[ xx ]</span>')
+    .replace(/\[ \.\. \]/g, '<span class="dim">[ .. ]</span>')
+    .replace(/\[ \?\? \]/g, '<span class="warn">[ ?? ]</span>')
+    .replace(/(\/\/.*)/g, '<span class="dim">$1</span>');
+}
+function termRender() {
+  const prompt = promptOn && AUTH ? qLine() + pw.value : "";
+  out.innerHTML = paint(termText + prompt) + '<span class="cur">_</span>';
+}
+async function type(s, speed = 10) {
+  for (const ch of s) { termText += ch; termRender(); if (ch !== " ") await sleep(speed); }
+  termText += "\n"; termRender();
+}
+async function line(s, wait = 90) { termText += s + "\n"; termRender(); await sleep(wait); }
+
+async function boot() {
+  termRender();
+  await sleep(500);
+  await type("babi.os v12.01 (tty1)", 28);
+  await line("");
+  await line("[ ok ] mounting /dev/garden", 160);
+  await line("[ ok ] found: 1 sprout, 1 cauliflower", 220);
+  await line("[ ok ] pair ...... 🥓 + 🌱", 220);
+  await line("[ ok ] together .. 2 yrs today ♥", 260);
+  await line("[ !! ] ldr ....... since 2025.08.10", 200);
+  await line("[ ok ] from ...... cole sprout, tac", 160);
+  await line("[ ok ] to ........ kallieflower, mel", 160);
+  await line("[ ok ] distance .. 5,838 km", 220);
+  await line("[ ok ] status .... still in love", 380);
+  await line("[ !! ] florist ... can't deliver to au", 520);
+  await line("[ ok ] fallback .. grow them by hand", 400);
+  await line("");
+  await line("[ !! ] best with sound on 🎧", 300);
+  await line("");
+  await type("// this terminal is for kallieflower only.", 18);
+  await type("// " + (AUTH ? AUTH.length : 0) + "-factor verification required.", 18);
+  await line("");
+  promptOn = true; termRender();
+  focusPw();
+}
+function focusPw() { if (promptOn && !busy) pw.focus({ preventScroll: true }); }
+$("#term").addEventListener("pointerdown", () => { audio(); });
+pw.addEventListener("input", () => { key(); termRender(); });
+pw.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+
+const b64d0 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const norm = (s) => s.normalize("NFKC").replace(/\uFE0F/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+// try the answer against each lock of this question; a lock opens only for an accepted answer
+async function tryAnswer(q, answer) {
+  if (q.open) {
+    const a = norm(answer);
+    return !q.mustInclude || !q.mustInclude.length || q.mustInclude.some((w) => a.includes(w)) ? b64d0(q.open) : null;
+  }
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(norm(answer)), "PBKDF2", false, ["deriveKey"]);
+  for (const l of q.locks) {
+    const k = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64d0(l.salt), iterations: PAYLOAD.iter, hash: "SHA-256" },
+      base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    try { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d0(l.iv) }, k, b64d0(l.ct))); } catch (e) {}
+  }
+  return null;
+}
+async function unlock() {
+  const all = new Uint8Array(shares.length * 32);
+  shares.forEach((sh, i) => all.set(sh, i * 32));
+  const k = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", all), "AES-GCM", false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d0(PAYLOAD.iv) }, k, b64d0(PAYLOAD.ct));
+  KEY = k;
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+async function submit() {
+  if (busy || !promptOn) return;
+  const answer = pw.value;
+  if (!answer.trim()) return;
+  if (!PAYLOAD || !AUTH) { await line("[ xx ] nothing to unlock: run build.mjs"); return; }
+  if (!window.crypto || !crypto.subtle) { await line("[ xx ] open this over https"); return; }
+  busy = true; promptOn = false;
+  const q = AUTH[step];
+  termText += qLine() + answer + "\n";
+  pw.value = "";
+  await line("[ .. ] verifying", 200);
+  const share = await tryAnswer(q, answer);
+  if (!share) {
+    tone(150, { type: "sawtooth", vol: 0.05, dur: 0.25 });
+    const d = q.denials.length ? q.denials : ["access denied."];
+    await line("[ xx ] " + d[Math.min(fails, d.length - 1)], 300);
+    fails++;
+    busy = false; promptOn = true; termRender(); focusPw();
+    return;
+  }
+  shares.push(share); step++; fails = 0;
+  if (q.reply) { await sleep(450); termText += "[ ok ] "; termRender(); await type(q.reply, 24); await sleep(700); }
+  tone(660 + step * 110, { type: "triangle", vol: 0.05, dur: 0.18 });
+  await line(`[ ok ] factor ${step}/${AUTH.length} verified`, 300);
+  if (step < AUTH.length) { busy = false; promptOn = true; termRender(); focusPw(); return; }
+  pw.blur();
+  let data;
+  try { data = await unlock(); } catch (e) { await line("[ xx ] the locks don't match the content. rebuild with build.mjs"); return; }
+  chime();
+  rosesStart = playTrack("roses", 2.5);
+  await line("[ ok ] identity confirmed: kallieflower", 350);
+  await line("[ ok ] opening connection TAC ⇄ MEL", 700);
+  await scramble();
+  start(data);
+}
+
+// dissolve the terminal into 0s and 1s
+async function scramble() {
+  const src = termText;
+  for (let f = 0; f < 18; f++) {
+    const amt = f / 17;
+    let s = "";
+    for (const ch of src) s += ch === "\n" || ch === " " ? ch : Math.random() < amt ? (Math.random() < 0.5 ? "0" : "1") : ch;
+    out.textContent = s;
+    if (f % 3 === 0) tone(800 + Math.random() * 900, { vol: 0.012, dur: 0.03 });
+    await sleep(45);
+  }
+  $("#term").classList.add("gone");
+  await sleep(700);
+  $("#term").remove();
+}
+
+/* ================= 2. dialogue ================= */
+let advanceResolve = null, typing = false, skip = false;
+function advance() {
+  audio();
+  if (typing) skip = true;
+  else if (advanceResolve) { const r = advanceResolve; advanceResolve = null; r(); }
+}
+$("#talk").addEventListener("pointerdown", advance);
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " " || e.key === "z") && !$("#talk").classList.contains("gone")) { e.preventDefault(); advance(); }
+});
+const waitAdvance = () => new Promise((r) => (advanceResolve = r));
+
+// reveal text char by char without reflowing words
+async function typeInto(el, text, { speed = 32, sound = (i, ch) => i % 2 === 0 && ch.trim() && blip() } = {}) {
+  el.innerHTML = [...text].map((c) => (c === "\n" ? "\n" : '<span class="h">' + esc(c) + "</span>")).join("");
+  const spans = el.querySelectorAll(".h");
+  typing = true; skip = false;
+  for (let i = 0; i < spans.length; i++) {
+    if (skip) { spans.forEach((s) => s.classList.remove("h")); break; }
+    const s = spans[i]; s.classList.remove("h");
+    const ch = s.textContent;
+    sound(i, ch);
+    if (i % 12 === 0 && el.scrollHeight > el.clientHeight) el.scrollTop = Math.max(el.scrollTop, s.offsetTop - el.clientHeight + 48);
+    let d = speed;
+    if (",;".includes(ch)) d = speed * 5;
+    else if (".!?".includes(ch) && spans[i + 1] && spans[i + 1].textContent === " ") d = speed * 9;
+    else if (ch === ".") d = speed * 4;
+    await sleep(d);
+  }
+  typing = false; skip = false;
+}
+
+let linkTimer = null;
+function linkAnim() {
+  const N = 21; let t = 0;
+  const draw = () => {
+    const pos = Math.round((Math.sin(t / 22 - Math.PI / 2) * 0.5 + 0.5) * (N - 1));
+    let dots = "";
+    for (let i = 0; i < N; i++) dots += i === pos ? '<span class="h">♥</span>' : '<span class="d">·</span>';
+    $("#link").innerHTML = "🥓 " + dots + " 🌱\n" + '<span class="d">tac' + " ".repeat(21) + 'mel</span>\n\n' + '<span class="d">5,838 km  ·  12.01</span>';
+    t++;
+  };
+  draw(); linkTimer = setInterval(draw, 60);
+}
+
+async function start(data) {
+  $("#mute").hidden = false;
+  const talk = $("#talk");
+  linkAnim();
+  talk.classList.remove("gone");
+  await sleep(900);
+  for (const l of data.dialogue) {
+    $("#next").classList.remove("on");
+    await typeInto($("#boxtext"), "* " + l);
+    $("#next").classList.add("on");
+    await waitAdvance();
+    tone(880, { type: "triangle", vol: 0.02, dur: 0.05 });
+  }
+  $("#next").classList.remove("on");
+  talk.classList.add("gone");
+  setTimeout(() => { clearInterval(linkTimer); talk.remove(); }, 800);
+  revealBouquet(data);
+}
+
+/* ================= 3. the bouquet (3d point cloud -> ascii) ================= */
+const canvas = $("#bouquet"), ctx = canvas.getContext("2d");
+const RAMP = ".,-~:;=!*#$@";
+// colour table: 0 stem 1 leaf 2 calyx 3 wrap 4 ribbon 5 filler 6 white 7 beige 8 yellow 9 pink
+// 0 stem 1 leaf 2 calyx 3 wrap 4 ribbon 5 filler | petals 6 white 7 beige 8 yellow 9 pink | deep centres 10-13
+const COLORS = [[104, 176, 92], [120, 190, 140], [92, 150, 78], [222, 184, 128], [255, 112, 156], [255, 255, 250],
+  [255, 252, 244], [244, 212, 160], [255, 214, 64], [255, 150, 182],
+  [250, 182, 204], [226, 158, 90], [250, 158, 36], [236, 72, 128]];
+const TERM = [232, 220, 196];
+
+const model = (() => {
+  let s = 1201;
+  const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const A = { ax: [], ay: [], az: [], ox: [], oy: [], oz: [], nx: [], ny: [], nz: [], sx: [], sy: [], sz: [], b: [], g0: [], gs: [], ge: [], c: [], tone: [], seed: [], kind: [] };
+  const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const add3 = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const frame = (d) => { const u = norm(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])); return [u, cross(d, u)]; };
+
+  function pt(anchor, off, n, birth, color, opt = {}) {
+    n = norm(n);
+    A.ax.push(anchor[0]); A.ay.push(anchor[1]); A.az.push(anchor[2]);
+    A.ox.push(off[0]); A.oy.push(off[1]); A.oz.push(off[2]);
+    A.nx.push(n[0]); A.ny.push(n[1]); A.nz.push(n[2]);
+    A.sx.push((rnd() * 2 - 1) * 2.4); A.sy.push((rnd() * 2 - 1) * 2.0 - 0.15); A.sz.push((rnd() * 2 - 1) * 1.4);
+    A.b.push(birth);
+    const g = opt.grow || [1, 0, 1];
+    A.g0.push(g[0]); A.gs.push(g[1]); A.ge.push(g[2]);
+    A.c.push(color); A.tone.push(opt.tone ?? 1); A.seed.push(rnd()); A.kind.push(opt.kind || 0);
+  }
+
+  const T = [0, -0.34, 0];
+  const CI = { white: 6, beige: 7, yellow: 8, pink: 9 };
+  const fl = (f) => ({ t: f[0], c: CI[f[1]] ?? 6 });
+  const heads = [{ p: [0, 0.80, 0], R: 0.22, ...fl(FLOWERS.center) }];
+  const ringY = [0.06, -0.04, 0.03, -0.06, 0.05, -0.02];
+  FLOWERS.ring.slice(0, 6).forEach((f, k) => { const a = k * Math.PI / 3 + 0.3; heads.push({ p: [0.41 * Math.cos(a), 0.47 + ringY[k], 0.41 * Math.sin(a)], R: 0.195, ...fl(f) }); });
+  FLOWERS.outer.slice(0, 3).forEach((f, k) => { const a = k * 2 * Math.PI / 3 + 0.85; heads.push({ p: [0.6 * Math.cos(a), 0.2, 0.6 * Math.sin(a)], R: 0.17, ...fl(f) }); });
+
+  heads.forEach((h, idx) => {
+    const dirT = norm([h.p[0] - T[0], h.p[1] - T[1], h.p[2] - T[2]]);
+    const d = norm(lerp3([0, 1, 0], dirT, h.t === "t" ? 0.45 : 0.75));
+    const [u, v] = frame(d);
+    const HB = add3(h.p, d, -h.R * 0.55);
+    const bh = 0.42 + idx * 0.011;
+
+    if (h.t === "c") {
+    // carnation head: ruffled dome
+    const NT = 108, NP = 44, PMAX = 2.45;
+    for (let j = 0; j <= NP; j++) {
+      const phi = (j / NP) * PMAX;
+      for (let i = 0; i < NT; i++) {
+        const th = (i / NT) * Math.PI * 2 + j * 0.17;
+        const fr = phi / PMAX;
+        const ruff = 1 + 0.09 * Math.sin(11 * th + 5 * phi) + 0.07 * Math.sin(23 * th - 4 * phi) * fr + 0.05 * Math.sin(37 * th) * fr * fr;
+        const lx = Math.sin(phi) * ruff, ly = Math.cos(phi) * 0.7 * ruff;
+        const ct = Math.cos(th), st = Math.sin(th);
+        const rad = [u[0] * ct + v[0] * st, u[1] * ct + v[1] * st, u[2] * ct + v[2] * st];
+        const off = [h.R * (rad[0] * lx + d[0] * ly), h.R * (rad[1] * lx + d[1] * ly), h.R * (rad[2] * lx + d[2] * ly)];
+        const wob = 0.35 * Math.sin(11 * th + 5 * phi);
+        const n = [rad[0] * Math.sin(phi) + d[0] * Math.cos(phi) / 0.7 + u[0] * wob, rad[1] * Math.sin(phi) + d[1] * Math.cos(phi) / 0.7 + u[1] * wob, rad[2] * Math.sin(phi) + d[2] * Math.cos(phi) / 0.7 + u[2] * wob];
+        pt(h.p, off, n, bh + 0.07 * fr + rnd() * 0.015, fr < 0.4 ? h.c + 4 : h.c, { tone: 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(11 * th + 5 * phi)), grow: [0.22, bh, bh + 0.24] });
+      }
+    }
+    } else if (h.t === "r") {
+      // rose: a spiral of cupped petals, outer ones flaring open
+      const NS2 = 460, NH = 14, TMAX = 4.2 * Math.PI * 2;
+      for (let a2 = 0; a2 <= NS2; a2++) {
+        const t = a2 / NS2, th = t * TMAX, ct = Math.cos(th), st = Math.sin(th);
+        const rad = [u[0] * ct + v[0] * st, u[1] * ct + v[1] * st, u[2] * ct + v[2] * st];
+        const rho = h.R * (0.08 + 0.92 * Math.pow(t, 0.8));
+        const wallH = h.R * (0.95 - 0.35 * t) * (0.78 + 0.22 * Math.abs(Math.sin(th * 0.9)));
+        for (let b2 = 0; b2 <= NH; b2++) {
+          const s2 = b2 / NH;
+          const lr = rho * (0.55 + 0.45 * s2) * (1 + 0.5 * t * s2 * s2);
+          const ht = -h.R * 0.35 + wallH * s2 - h.R * 0.25 * t * t * s2 * s2;
+          const off = [rad[0] * lr + d[0] * ht, rad[1] * lr + d[1] * ht, rad[2] * lr + d[2] * ht];
+          const up = 0.15 + 0.7 * t * s2;
+          pt(h.p, off, [rad[0] + d[0] * up, rad[1] + d[1] * up, rad[2] + d[2] * up], bh + 0.08 * t + rnd() * 0.01, t < 0.38 ? h.c + 4 : h.c, { tone: 0.68 + 0.32 * s2, grow: [0.3, bh, bh + 0.24] });
+        }
+      }
+    } else {
+      // tulip: six cupped petals with pointed tips, inner three set back
+      for (let k2 = 0; k2 < 6; k2++) {
+        const inner = k2 % 2 === 1, a0 = k2 * Math.PI / 3;
+        for (let i2 = 0; i2 <= 38; i2++) for (let j2 = -10; j2 <= 10; j2++) {
+          const uu = i2 / 38, vv = j2 / 10;
+          if (uu > 1 - 0.32 * Math.pow(Math.abs(vv), 1.5)) continue;
+          const ang = a0 + vv * (Math.PI / 3) * 0.62, ct = Math.cos(ang), st = Math.sin(ang);
+          const rad = [u[0] * ct + v[0] * st, u[1] * ct + v[1] * st, u[2] * ct + v[2] * st];
+          const ph = Math.PI * (0.16 + 0.7 * uu);
+          const rho = h.R * 0.72 * Math.sin(ph) * (inner ? 0.9 : 1) * (1 + 0.07 * (1 - vv * vv));
+          const ht = -h.R * 0.35 + uu * h.R * 1.45;
+          const tilt = -0.5 * Math.cos(ph);
+          pt(h.p, [rad[0] * rho + d[0] * ht, rad[1] * rho + d[1] * ht, rad[2] * rho + d[2] * ht], [rad[0] + d[0] * tilt, rad[1] + d[1] * tilt, rad[2] + d[2] * tilt], bh + 0.06 * uu + rnd() * 0.01, inner || uu < 0.22 ? h.c + 4 : h.c, { tone: (inner ? 0.8 : 1) * (0.84 + 0.16 * (1 - Math.abs(vv))), grow: [0.35, bh, bh + 0.22] });
+        }
+      }
+    }
+    // calyx (tulips have none)
+    if (h.t !== "t") for (let l = 0; l <= 9; l++) for (let i = 0; i < 14; i++) {
+      const th = (i / 14) * Math.PI * 2, lt = l / 9;
+      const r = 0.055 * (1 - lt * 0.55) + 0.006 * Math.sin(5 * th);
+      const rad = [u[0] * Math.cos(th) + v[0] * Math.sin(th), u[1] * Math.cos(th) + v[1] * Math.sin(th), u[2] * Math.cos(th) + v[2] * Math.sin(th)];
+      const pos = add3(add3(HB, d, 0.03 - lt * 0.13), rad, r);
+      pt(pos, [0, 0, 0], rad, 0.37 + lt * 0.02 + idx * 0.004, 2, { tone: 0.85 });
+    }
+    // stem: base -> tie -> head
+    const a = Math.atan2(h.p[2], h.p[0]);
+    const B = [0.05 * Math.cos(a), -1.22, 0.05 * Math.sin(a)];
+    const Tk = [T[0] + 0.025 * Math.cos(a), T[1], T[2] + 0.025 * Math.sin(a)];
+    const C = [Tk[0] + (HB[0] - Tk[0]) * 0.15, Tk[1] + (HB[1] - Tk[1]) * 0.6, Tk[2] + (HB[2] - Tk[2]) * 0.15];
+    const stemAt = (s) => {
+      if (s < 0.45) return lerp3(B, Tk, s / 0.45);
+      const t = (s - 0.45) / 0.55, m = 1 - t;
+      return [m * m * Tk[0] + 2 * m * t * C[0] + t * t * HB[0], m * m * Tk[1] + 2 * m * t * C[1] + t * t * HB[1], m * m * Tk[2] + 2 * m * t * C[2] + t * t * HB[2]];
+    };
+    const NS = 130;
+    for (let k = 0; k <= NS; k++) {
+      const sp = k / NS, P = stemAt(sp), P1 = stemAt(Math.min(1, sp + 0.01)), P0 = stemAt(Math.max(0, sp - 0.01)), tg = norm([P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]]);
+      const [su, sv] = frame(tg);
+      for (let i = 0; i < 5; i++) {
+        const th = (i / 5) * Math.PI * 2 + k * 0.4;
+        const rad = [su[0] * Math.cos(th) + sv[0] * Math.sin(th), su[1] * Math.cos(th) + sv[1] * Math.sin(th), su[2] * Math.cos(th) + sv[2] * Math.sin(th)];
+        pt(add3(P, rad, 0.016), [0, 0, 0], rad, 0.05 + 0.3 * sp + idx * 0.004, 0, { tone: 0.9 });
+      }
+    }
+    // leaves: narrow pairs for carnations, one broad blade for tulips, small leaflets for roses
+    const lf = h.t === "c" ? { at: 0.64, len: 0.27, wid: 0.042, angs: [1.15, -1.15], lift: 0.5, droop: 0.16, pw: 0.7 }
+      : h.t === "t" ? { at: 0.5, len: 0.36, wid: 0.085, angs: [0.5], lift: 1.1, droop: 0.12, pw: 0.6 }
+      : { at: 0.74, len: 0.13, wid: 0.05, angs: [1.35, -1.35, 0.2], lift: 0.35, droop: 0.04, pw: 1 };
+    {
+      const P = stemAt(lf.at);
+      let o = norm([P[0], 0, P[2]]); if (!isFinite(o[0]) || Math.hypot(P[0], P[2]) < 1e-3) o = [1, 0, 0];
+      for (const ang0 of lf.angs) {
+        const ang = ang0, co = Math.cos(ang), si = Math.sin(ang);
+        const od = [o[0] * co - o[2] * si, 0, o[0] * si + o[2] * co];
+        const dir = norm([od[0] * 0.85, lf.lift, od[2] * 0.85]);
+        const side = norm(cross(dir, [0, 1, 0]));
+        const nrm = norm(cross(side, dir));
+        for (let l = 0; l <= 50; l++) for (let w = -4; w <= 4; w++) {
+          const lt = l / 50, width = lf.wid * Math.sin(Math.PI * Math.pow(lt, lf.pw));
+          let pos = add3(P, dir, lf.len * lt); pos = add3(pos, [0, -1, 0], lf.droop * lt * lt); pos = add3(pos, side, width * (w / 3));
+          pt(pos, [0, 0, 0], add3(nrm, side, w / 8), 0.29 + 0.13 * lt + idx * 0.003, 1, { tone: 0.8 + 0.2 * (1 - Math.abs(w) / 4) });
+        }
+      }
+    }
+  });
+
+  // kraft paper wrap: open cone with a zig-zag rim, gap at the back
+  const rAt = (y) => 0.08 + (y + 1.05) * 0.5;
+  for (let j = 0; j <= 84; j++) {
+    const y = -1.05 + (j / 84) * 1.17;
+    for (let i = 0; i < 220; i++) {
+      const th = (i / 220) * Math.PI * 2;
+      if (Math.abs(((th - Math.PI / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.55) continue; // gap centred at the back
+      const zz = ((th * 4) / (Math.PI * 2)) % 1, rim = -0.08 + 0.2 * (1 - Math.abs(zz * 2 - 1));
+      if (y > rim) continue;
+      const cr = 1 + 0.025 * Math.sin(17 * th + 9 * y) + 0.015 * Math.sin(41 * th - 23 * y);
+      const r = rAt(y) * cr;
+      pt([r * Math.cos(th), y, r * Math.sin(th)], [0, 0, 0], [Math.cos(th), -0.42, Math.sin(th)], 0.5 + 0.16 * ((y + 1.05) / 1.17), 3, { tone: 0.82 + 0.18 * (0.5 + 0.5 * Math.sin(17 * th + 9 * y)) });
+    }
+  }
+  // ribbon band + bow at the front
+  const ry = -0.5, rr = rAt(ry) * 1.03;
+  for (let i = 0; i < 130; i++) for (let k = 0; k < 4; k++) {
+    const th = (i / 130) * Math.PI * 2, yy = ry + (k - 1.5) * 0.018;
+    pt([rr * Math.cos(th), yy, rr * Math.sin(th)], [0, 0, 0], [Math.cos(th), 0, Math.sin(th)], 0.77 + 0.06 * (i / 130), 4);
+  }
+  const bc = [0, ry, -rr - 0.02];
+  for (const sgn of [1, -1]) {
+    for (let i = 0; i < 70; i++) for (let k = 0; k < 4; k++) {
+      const t = (i / 70) * Math.PI * 2, w = (k - 1.5) * 0.016;
+      const x = sgn * (0.12 + 0.12 * Math.cos(t)), y = 0.065 * Math.sin(t) + 0.02;
+      pt([bc[0] + x, bc[1] + y + w, bc[2] - 0.02 * Math.cos(t)], [0, 0, 0], [sgn * 0.3 * Math.cos(t), Math.sin(t) * 0.5, -1], 0.83 + 0.04 * (i / 70), 4, { tone: 0.85 + 0.15 * Math.cos(t) });
+    }
+    for (let i = 0; i < 40; i++) for (let k = 0; k < 3; k++) {
+      const t = i / 40;
+      pt([bc[0] + sgn * (0.02 + 0.09 * t) + (k - 1) * 0.012, bc[1] - 0.32 * t, bc[2] - 0.01], [0, 0, 0], [sgn * 0.2, 0, -1], 0.85 + 0.03 * t, 4, { tone: 0.8 });
+    }
+  }
+  for (let i = 0; i < 60; i++) { const t = (i / 60) * Math.PI * 2; pt(add3(bc, [0.03 * Math.cos(t), 0.03 * Math.sin(t), -0.015], 1), [0, 0, 0], [0, 0, -1], 0.85, 4); }
+
+  // baby's breath filler
+  for (let c = 0; c < 34; c++) {
+    const a = rnd() * Math.PI * 2, r = 0.3 + rnd() * 0.38, y = 0.05 + rnd() * 0.6;
+    for (let m = 0; m < 4; m++) {
+      const cc = [r * Math.cos(a) + (rnd() - 0.5) * 0.08, y + (rnd() - 0.5) * 0.08, r * Math.sin(a) + (rnd() - 0.5) * 0.08];
+      for (let q = 0; q < 14; q++) {
+        const n = norm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]);
+        pt(add3(cc, n, 0.02), [0, 0, 0], n, 0.67 + rnd() * 0.1, 5, { kind: 1 });
+      }
+    }
+  }
+
+  const F = (k) => Float32Array.from(A[k]);
+  const M = {}; for (const k in A) M[k] = F(k);
+  M.n = A.ax.length;
+  return M;
+})();
+
+let cols = 0, rows = 0, cw = 8, chh = 14, fs = 12, dpr = 1, W = 0, H = 0;
+let zb, cChar, cCol, cLum, cBit;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  fs = clamp(Math.min(W / (94 * 0.6), H / 84), 6, 12.5);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = `${fs}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+  ctx.textBaseline = "top";
+  cw = ctx.measureText("M").width; chh = fs * 1.08;
+  cols = Math.ceil(W / cw); rows = Math.ceil(H / chh);
+  const n = cols * rows;
+  zb = new Float32Array(n); cChar = new Uint8Array(n); cCol = new Uint8Array(n); cLum = new Float32Array(n); cBit = new Uint8Array(n);
+}
+
+const L = (() => { const l = Math.hypot(-0.45, 0.65, -0.6); return [-0.45 / l, 0.65 / l, -0.6 / l]; })();
+const TILT = 0.3, D = 4.5;
+
+function renderBouquet(p, time, angle) {
+  const m = model, n = cols * rows;
+  zb.fill(0);
+  const ca = Math.cos(angle), sa = Math.sin(angle), ct = Math.cos(TILT), st = Math.sin(TILT);
+  const scale = Math.min((0.84 * H) / 2.25, (0.98 * W) / 1.62);
+  const cx = W / 2, cy = H * 0.5, yc = -0.1;
+  for (let i = 0; i < m.n; i++) {
+    const b = m.b[i], sd = m.seed[i];
+    const k = sstep(b - 0.17, b, p);
+    if (k <= 0 ? sd > 0.09 : k < 1 && sd > 0.09 + 0.91 * k) continue;
+    const g0 = m.g0[i], gr = g0 === 1 ? 1 : g0 + (1 - g0) * sstep(m.gs[i], m.ge[i], p);
+    let x = m.ax[i] + m.ox[i] * gr, y = m.ay[i] + m.oy[i] * gr, z = m.az[i] + m.oz[i] * gr;
+    if (k < 1) {
+      const w = Math.sin(time * 0.0007 + sd * 40) * 0.07, e = k * k * (3 - 2 * k);
+      const sx = m.sx[i] + w, sy = m.sy[i] + Math.cos(time * 0.0006 + sd * 30) * 0.05, sz = m.sz[i];
+      x = sx + (x - sx) * e; y = sy + (y - sy) * e; z = sz + (z - sz) * e;
+    }
+    const x1 = x * ca + z * sa, z1 = -x * sa + z * ca;
+    const y2 = y * ct + z1 * st, z2 = -y * st + z1 * ct;
+    const ooz = 1 / (D + z2);
+    const px = cx + x1 * scale * ooz * D, py = cy - (y2 - yc) * scale * ooz * D;
+    const c = (px / cw) | 0, r = (py / chh) | 0;
+    if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+    const id = r * cols + c;
+    if (ooz <= zb[id]) continue;
+    zb[id] = ooz;
+    if (k >= 1) {
+      const nx = m.nx[i], ny = m.ny[i], nz = m.nz[i];
+      const nx1 = nx * ca + nz * sa, nz1 = -nx * sa + nz * ca;
+      const ny2 = ny * ct + nz1 * st, nz2 = -ny * st + nz1 * ct;
+      let lum = nx1 * L[0] + ny2 * L[1] + nz2 * L[2];
+      lum = lum > 0 ? lum : -lum * 0.45;
+      lum = clamp((0.22 + 0.78 * lum) * m.tone[i], 0, 1);
+      cBit[id] = 0; cCol[id] = m.c[i]; cLum[id] = lum;
+      cChar[id] = m.kind[i] === 1 ? (lum > 0.45 ? 255 : 254) : Math.round(lum * (RAMP.length - 1));
+    } else {
+      cBit[id] = 1; cLum[id] = k;
+      cChar[id] = ((sd * 97 + time * 0.002) | 0) % 2;
+    }
+  }
+  // bucket cells by colour so fillStyle changes stay cheap
+  const mix = sstep(0.86, 0.96, p);
+  const buckets = new Map();
+  for (let id = 0; id < n; id++) {
+    if (zb[id] === 0) continue;
+    let keyId, ch;
+    if (cBit[id]) { keyId = 1000 + ((cLum[id] * 3.99) | 0); ch = cChar[id] ? "1" : "0"; }
+    else {
+      const lv = Math.round(cLum[id] * 7); keyId = cCol[id] * 8 + lv;
+      const cc = cChar[id]; ch = cc === 255 ? "*" : cc === 254 ? "+" : RAMP[cc];
+    }
+    let bk = buckets.get(keyId); if (!bk) { bk = []; buckets.set(keyId, bk); }
+    bk.push((id % cols) * cw, ((id / cols) | 0) * chh, ch);
+  }
+  ctx.clearRect(0, 0, W, H);
+  for (const [keyId, arr] of buckets) {
+    if (keyId >= 1000) ctx.fillStyle = `rgba(${TERM[0]},${TERM[1]},${TERM[2]},${0.22 + (keyId - 1000) * 0.12})`;
+    else {
+      const col = COLORS[(keyId / 8) | 0], lv = keyId % 8, br = 0.52 + 0.48 * (lv / 7);
+      const r = (TERM[0] + (col[0] - TERM[0]) * mix) * br, g = (TERM[1] + (col[1] - TERM[1]) * mix) * br, bl = (TERM[2] + (col[2] - TERM[2]) * mix) * br;
+      ctx.fillStyle = `rgb(${r | 0},${g | 0},${bl | 0})`;
+    }
+    for (let j = 0; j < arr.length; j += 3) ctx.fillText(arr[j + 2], arr[j], arr[j + 1]);
+  }
+  drawSparks(p, time, angle, mix, scale, cx, cy, yc);
+}
+
+// sparkles orbiting the bouquet
+const SPARKS = Array.from({ length: 56 }, (_, i) => ({
+  a: Math.random() * Math.PI * 2, r: 0.72 + Math.random() * 0.5, y: -0.5 + Math.random() * 1.7,
+  ph: Math.random() * 6.28, sp: 0.8 + Math.random() * 1.6, c: [8, 9, 6, 13, 12, 10][i % 6], early: i < 10,
+}));
+const SPARK_CH = ["·", "+", "*", "✦"];
+function drawSparks(p, time, angle, mix, scale, cx, cy, yc) {
+  const ca = Math.cos(angle * 0.6), sa = Math.sin(angle * 0.6), ct = Math.cos(TILT), st = Math.sin(TILT);
+  const on = sstep(0.5, 0.9, p);
+  ctx.save();
+  for (const s of SPARKS) {
+    if (!s.early && Math.random() > on) continue;
+    const v = Math.sin(time * 0.001 * s.sp + s.ph);
+    if (v < 0.15) continue;
+    const a = s.a + time * 0.00008;
+    let x = Math.cos(a) * s.r, z = Math.sin(a) * s.r, y = s.y + Math.sin(time * 0.0004 + s.ph) * 0.05;
+    const x1 = x * ca + z * sa, z1 = -x * sa + z * ca;
+    const y2 = y * ct + z1 * st, z2 = -y * st + z1 * ct;
+    const ooz = 1 / (D + z2);
+    const px = cx + x1 * scale * ooz * D, py = cy - (y2 - yc) * scale * ooz * D;
+    const c = (px / cw) | 0, r = (py / chh) | 0;
+    if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+    if (zb[r * cols + c] > ooz) continue; // hidden behind the flowers
+    const lvl = Math.min(3, ((v - 0.15) / 0.85 * 4) | 0);
+    const col = COLORS[s.c], k = mix;
+    const R = (TERM[0] + (col[0] - TERM[0]) * k) | 0, G = (TERM[1] + (col[1] - TERM[1]) * k) | 0, B = (TERM[2] + (col[2] - TERM[2]) * k) | 0;
+    ctx.fillStyle = `rgba(${R},${G},${B},${(s.early && on < 0.05 ? 0.35 : 0.55) + 0.45 * v})`;
+    if (lvl >= 3) { ctx.shadowColor = `rgb(${R},${G},${B})`; ctx.shadowBlur = 8 * mix + 2; } else ctx.shadowBlur = 0;
+    ctx.fillText(SPARK_CH[lvl], c * cw, r * chh);
+  }
+  ctx.restore();
+}
+
+const STAGES = [[0, "gathering bits"], [0.1, "growing stems"], [0.3, "unfurling leaves"], [0.4, "budding flowers"], [0.5, "wrapping"], [0.6, "blooming"], [0.67, "adding baby's breath"], [0.77, "tying the ribbon"], [0.86, "adding colour"], [0.985, "done ♥"]];
+let notes = [], noteIdx = -1, noteTimer = null;
+// the growing notes pop open as little windows around the bouquet
+const WIN_SLOTS = [{ top: "9%", left: "4%" }, { bottom: "17%", right: "4%" }, { top: "15%", right: "4%" }, { bottom: "23%", left: "4%" }];
+const openWins = [];
+function closeWin(w) {
+  if (!w || w.dataset.closing) return;
+  w.dataset.closing = "1";
+  const i = openWins.indexOf(w); if (i >= 0) openWins.splice(i, 1);
+  w.classList.remove("open"); w.classList.add("closing");
+  tone(500, { type: "triangle", vol: 0.02, dur: 0.06 });
+  setTimeout(() => w.remove(), 420);
+}
+function closeAllWins() { [...openWins].forEach(closeWin); }
+function showNote(text, idx) {
+  if (openWins.length >= 2) closeWin(openWins[0]);
+  const w = document.createElement("div");
+  w.className = "win2";
+  Object.assign(w.style, WIN_SLOTS[idx % WIN_SLOTS.length]);
+  w.innerHTML = `<div class="wb"><span>note_${String(idx + 1).padStart(2, "0")}.txt</span><button aria-label="close">×</button></div><div class="wt"></div>`;
+  w.querySelector("button").addEventListener("click", (e) => { e.stopPropagation(); closeWin(w); });
+  $("#wins").appendChild(w);
+  openWins.push(w);
+  requestAnimationFrame(() => w.classList.add("open"));
+  tone(760, { type: "triangle", vol: 0.03, dur: 0.08 }); tone(1140, { type: "triangle", vol: 0.025, dur: 0.1, at: 0.07 });
+  const body = w.querySelector(".wt"), clean = text.replace(/^\/\/\s*/, "");
+  let i = 0;
+  setTimeout(() => {
+    const iv = setInterval(() => {
+      if (!w.isConnected) return clearInterval(iv);
+      body.innerHTML = esc(clean.slice(0, ++i)) + '<span class="cur">_</span>';
+      if (i % 2) tone(1200, { vol: 0.006, dur: 0.02 });
+      if (i >= clean.length) { clearInterval(iv); body.textContent = clean; }
+    }, 30);
+  }, 380);
+}
+
+async function revealBouquet(data) {
+  notes = (data.scrollNotes || []).slice().sort((a, b) => a.at - b.at);
+  setupMail(data);
+  document.body.classList.remove("locked");
+  $("#scroller").hidden = false;
+  $("#mail").hidden = true;
+  window.scrollTo(0, 0);
+  resize();
+  canvas.classList.add("on");
+  $("#hint").hidden = false;
+  try { await Promise.race([rosesStart, sleep(1500)]); } catch (e) {}
+  const HIT = MUSIC.roses.bloomAt;
+  // no music: pretend we're 45 s before the hit
+  const clock = songClock("roses", HIT - 45);
+  const t0 = clock();
+  const bloomAt = Math.max(HIT, t0 + 25); // if she lingered on the dialogue, still give the flowers 25 s to grow
+  let autoAngle = 0, last = performance.now(), bloomed = false, pMax = 0, bloomStart = 0;
+  const grow = $("#grow");
+  const mail = $("#mail"), finale = $("#finale"), memories = $("#memories");
+  const frame = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const t = clock();
+    const span = Math.max(1, grow.offsetHeight - innerHeight), sFrac = clamp(scrollY / span, 0, 1);
+    if (!bloomed) pMax = Math.max(pMax, 0.86 * clamp((t - t0) / (bloomAt - t0), 0, 1), 0.86 * sFrac);
+    if (!bloomed && (t >= bloomAt || sFrac >= 0.985)) {
+      bloomed = true; bloomStart = now;
+      canvas.classList.remove("pulse"); void canvas.offsetWidth; canvas.classList.add("pulse");
+      setTimeout(() => { mail.hidden = false; $("#hint").textContent = "keep scrolling ↓"; }, 2500);
+    }
+    const p = bloomed ? 0.86 + 0.14 * clamp((now - bloomStart) / 1600, 0, 1) : pMax;
+    autoAngle += dt * (bloomed ? 0.6 : 0.28);
+    renderBouquet(p, now, (scrollY / innerHeight) * 1.6 + autoAngle + Math.sin(now / 1800) * 0.04);
+
+    // hud
+    const q = mail.hidden ? 0 : clamp(1 - mail.getBoundingClientRect().top / innerHeight, 0, 1);
+    canvas.style.transform = `translateY(${-q * 20}vh) scale(${1 - 0.22 * q})`;
+    // dim only while the finale is on screen; full brightness again when she scrolls back up
+    const fv = finale.hidden ? 0 : clamp(1 - finale.getBoundingClientRect().top / innerHeight, 0, 1);
+    const mr = memories.hidden ? null : memories.getBoundingClientRect();
+    const mv = mr ? clamp(1 - mr.top / innerHeight, 0, 1) * clamp(mr.bottom / innerHeight, 0, 1) : 0;
+    canvas.style.opacity = String(1 - Math.max(finaleDim * fv, 0.85 * clamp(mv * 2.5, 0, 1)));
+    const hudOp = String(1 - sstep(0.15, 0.5, q));
+    $("#status").style.opacity = hudOp; $("#notes").style.opacity = hudOp;
+    $("#hint").style.opacity = bloomed ? String(1 - sstep(0.05, 0.3, q)) : sFrac > 0.08 ? "0" : "1";
+    let stage = STAGES[0][1]; for (const st of STAGES) if (p >= st[0]) stage = st[1];
+    const bars = 18, fill = Math.round(p * bars);
+    $("#status").textContent = `> bouquet.build [${"#".repeat(fill)}${"-".repeat(bars - fill)}] ${String(Math.round(p * 100)).padStart(3)}%\n  ${stage}`;
+    let ni = -1; notes.forEach((nt, i) => { if (p >= nt.at) ni = i; });
+    if (ni > noteIdx) { // open each newly reached note (if she scrolled fast, only the latest two pop)
+      for (let k = Math.max(noteIdx + 1, ni - 1); k <= ni; k++) showNote(notes[k].text, k);
+      noteIdx = ni;
+    }
+    if (q > 0.25 && openWins.length) closeAllWins();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+}
+
+/* ================= 4. envelope + letter ================= */
+const HEART = '<span class="hh">♥</span>';
+const bar = "+" + "-".repeat(31) + "+";
+const sp = (n) => " ".repeat(n);
+const ENV = {
+  body: [bar, ...Array(11).fill("|" + sp(31) + "|"), bar].join("\n"),
+  pocket: [
+    "|`-._" + sp(23) + "_.-'|",
+    "|" + sp(4) + "`-._" + sp(15) + "_.-'" + sp(4) + "|",
+    "|" + sp(8) + "`-._" + sp(7) + "_.-'" + sp(8) + "|",
+    "|" + sp(12) + "`-._.-'" + sp(12) + "|",
+    "|" + sp(31) + "|",
+    "|" + sp(11) + "to: babi" + sp(12) + "|",
+    "|" + sp(31) + "|",
+    bar,
+  ].join("\n"),
+  closed: [
+    bar,
+    "|\\" + sp(29) + "/|",
+    "| `." + sp(25) + ".' |",
+    "|   `." + sp(21) + ".'   |",
+    "|     `-." + sp(15) + ".-'     |",
+    "|        `-._" + sp(7) + "_.-'        |",
+    "|" + sp(13) + "`(" + HEART + ")'" + sp(13) + "|",
+  ].join("\n"),
+  flat: [bar, "|`" + "-".repeat(13) + "(" + HEART + ")" + "-".repeat(13) + "'|"].join("\n"),
+  up(h) {
+    const lines = [];
+    for (let i = 0; i < h; i++) {
+      const Lc = Math.round(15 - (i * 15) / (h - 1)), Rc = 32 - Lc;
+      const arr = Array(33).fill(" "); arr[Lc] = "/"; arr[Rc] = "\\";
+      if (i === 0) { arr[16] = "."; }
+      lines.push(arr.join(""));
+    }
+    return lines.join("\n");
+  },
+  paper: [
+    ".-------------------------.",
+    "| dear babi,              |",
+    "|  ~~~~~~~ ~~~~ ~~~~~~~~  |",
+    "|  ~~~~ ~~~~~~~~ ~~~~~    |",
+    "|  ~~~~~~~~ ~~~ ~~~~~~~~  |",
+    "|  ~~~ ~~~~~~~ ~~~~       |",
+    "|                         |",
+    "|                         |",
+    "'-------------------------'",
+  ].join("\n"),
+};
+
+let letterData = null, opened = false, opening = false;
+function setupMail(data) {
+  letterData = data;
+  $("#ltitle").textContent = "── " + (data.letterTitle || "letter.txt") + " ──";
+  const env = $("#env");
+  // rows: open flap sits in rows 0-7, body starts at row 8
+  env.innerHTML = `
+    <pre id="flapUp" class="row" style="--r:1" hidden></pre>
+    <pre class="row" style="--r:8">${ENV.body}</pre>
+    <pre id="paper" class="row solid" style="--r:9">${esc(ENV.paper)}</pre>
+    <pre class="row solid" style="--r:13">${esc(ENV.pocket)}</pre>
+    <pre id="flap" class="row solid" style="--r:8">${ENV.closed}</pre>`;
+  env.classList.add("wiggle");
+  $("#tap").textContent = "[ tap the envelope ]";
+  env.addEventListener("click", openMail);
+}
+
+async function openMail() {
+  audio();
+  if (opening) return;
+  if (opened) { showLetter(true); return; }
+  opening = true;
+  const env = $("#env"), flap = $("#flap"), up = $("#flapUp");
+  env.classList.remove("wiggle");
+  $("#tap").textContent = "";
+  tone(330, { type: "triangle", vol: 0.05, dur: 0.12 });
+  await sleep(140);
+  flap.innerHTML = ENV.flat; tone(392, { type: "triangle", vol: 0.04, dur: 0.1 });
+  await sleep(140);
+  flap.hidden = true; up.hidden = false; up.style.setProperty("--r", 5); up.textContent = ENV.up(3);
+  tone(440, { type: "triangle", vol: 0.04, dur: 0.1 });
+  await sleep(140);
+  up.style.setProperty("--r", 1); up.textContent = ENV.up(7);
+  await sleep(350);
+  $("#paper").classList.add("out");
+  chime([523.25, 659.25, 783.99], 0.14);
+  fadeOut("roses", 4.5);
+  setTimeout(() => playTrack("letter", 3.5, true), 1800);
+  await sleep(1300);
+  opened = true; opening = false;
+  showLetter(false);
+}
+
+async function showLetter(instant) {
+  const box = $("#letter"), txt = $("#lettertext"), close = $("#closeL");
+  box.hidden = false; box.style.opacity = "1";
+  close.classList.remove("on");
+  if (instant) { txt.textContent = letterData.letter; close.classList.add("on"); return; }
+  await sleep(400);
+  await typeInto(txt, letterData.letter, { speed: 20, sound: (i, ch) => i % 3 === 0 && ch.trim() && blip(420) });
+  close.classList.add("on");
+}
+$("#letter").addEventListener("pointerdown", (e) => { if (e.target.id !== "closeL" && typing) skip = true; });
+$("#closeL").addEventListener("click", async () => {
+  const box = $("#letter"); box.style.opacity = "0";
+  await sleep(500); box.hidden = true;
+  $("#tap").textContent = "[ tap to read again ]";
+  const end = $("#ending");
+  if (!end.textContent && letterData.ending) {
+    for (let i = 1; i <= letterData.ending.length; i++) { end.textContent = letterData.ending.slice(0, i); await sleep(40); }
+  }
+  if ($("#more").hidden) {
+    $("#more").hidden = false;
+    if (letterData.photos && letterData.photos.length) setupMemories(letterData);
+    if (letterData.countdown) { $("#finale").hidden = false; watchFinale(); }
+  }
+});
+
+/* ================= 4b. memories: photos that develop out of ascii ================= */
+const MEM_RAMP = " .,:;-=+*#%@";
+async function setupMemories(data) {
+  const sec = $("#memories"), list = $("#memlist");
+  sec.hidden = false;
+  const items = data.photos;
+  // header types itself when the section comes into view
+  const headIO = new IntersectionObserver(async (es) => {
+    if (!es.some((e) => e.isIntersecting)) return;
+    headIO.disconnect();
+    const h = $("#memhead"); const lines = ["> ls " + (data.photosTitle || "~/us/memories"), `${items.length} files · ${data.photosNote || "decrypted ✓"}`];
+    let txt = "";
+    for (const l of lines) { for (const ch of l) { txt += ch; h.textContent = txt; await sleep(22); } txt += "\n"; h.textContent = txt; await sleep(250); }
+  }, { threshold: 0.6 });
+  headIO.observe($("#memhead"));
+
+  let bytes = null;
+  try {
+    const enc = await photosFetch; if (!enc || !KEY) return;
+    bytes = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(PAYLOAD.photos.iv) }, KEY, enc));
+  } catch (e) { return; }
+  let off = 0;
+  items.forEach((p, i) => {
+    const blob = new Blob([bytes.subarray(off, off + p.size)], { type: "image/jpeg" }); off += p.size;
+    const url = URL.createObjectURL(blob);
+    const el = document.createElement("figure");
+    el.className = "mem"; el.style.margin = "0";
+    el.style.setProperty("--rot", ((i % 2 ? 1 : -1) * (0.8 + (i * 37 % 10) / 10 * 1.6)).toFixed(2) + "deg");
+    el.innerHTML = `<div class="bar"><span>memory_${String(i + 1).padStart(2, "0")}.jpg</span><span>${i + 1}/${items.length}</span></div><div class="ph"><canvas></canvas><img alt=""></div><figcaption class="cap"></figcaption>`;
+    const img = el.querySelector("img");
+    img.onload = () => el.style.setProperty("--ar", img.naturalWidth + " / " + img.naturalHeight);
+    img.src = url;
+    list.appendChild(el);
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect(); developMemory(el, img, p.cap || "");
+    }, { threshold: 0.35 });
+    io.observe(el);
+  });
+  $("#memend").hidden = false;
+}
+
+async function developMemory(el, img, cap) {
+  el.classList.add("in");
+  if (!img.complete) await new Promise((r) => (img.onload = (e) => { el.style.setProperty("--ar", img.naturalWidth + " / " + img.naturalHeight); r(); }));
+  await sleep(350);
+  // 1. the photo appears as coloured ascii
+  const cv = el.querySelector("canvas"), ph = el.querySelector(".ph");
+  const W = ph.clientWidth, H = ph.clientHeight, dpr2 = Math.min(devicePixelRatio || 1, 2);
+  cv.width = W * dpr2; cv.height = H * dpr2;
+  const c2 = cv.getContext("2d"); c2.setTransform(dpr2, 0, 0, dpr2, 0, 0);
+  const cols = 56, cwid = W / cols, fsz = cwid / 0.6, rws = Math.floor(H / fsz);
+  const off = document.createElement("canvas"); off.width = cols; off.height = rws;
+  const oc = off.getContext("2d"); oc.drawImage(img, 0, 0, cols, rws);
+  const px = oc.getImageData(0, 0, cols, rws).data;
+  c2.font = `${fsz}px "JetBrains Mono", ui-monospace, monospace`; c2.textBaseline = "top";
+  const cells = [];
+  for (let y = 0; y < rws; y++) for (let x = 0; x < cols; x++) {
+    const k = (y * cols + x) * 4, r = px[k], g = px[k + 1], b = px[k + 2];
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    cells.push([x, y, MEM_RAMP[Math.min(MEM_RAMP.length - 1, (lum * MEM_RAMP.length) | 0)], `rgb(${Math.min(255, r * 1.25) | 0},${Math.min(255, g * 1.25) | 0},${Math.min(255, b * 1.25) | 0})`]);
+  }
+  for (let i = cells.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  const steps = 20, per = Math.ceil(cells.length / steps);
+  for (let s = 0; s < steps; s++) {
+    for (const [x, y, ch, col] of cells.slice(s * per, (s + 1) * per)) { c2.fillStyle = col; c2.fillText(ch, x * cwid, y * fsz); }
+    if (s % 3 === 0) tone(900 + Math.random() * 500, { vol: 0.008, dur: 0.02 });
+    await sleep(55);
+  }
+  await sleep(1000);
+  // 2. it develops into the real photo, top to bottom
+  el.classList.add("dev");
+  await sleep(1500);
+  // 3. caption types itself
+  await typeInto(el.querySelector(".cap"), "// " + cap, { speed: 26, sound: (i, ch) => i % 3 === 0 && ch.trim() && blip(620) });
+}
+
+/* ================= 5. finale: blessed + countdown ================= */
+const GLYPH = {
+  "0": ["###", "# #", "# #", "# #", "###"], "1": [" # ", "## ", " # ", " # ", "###"], "2": ["###", "  #", "###", "#  ", "###"],
+  "3": ["###", "  #", "###", "  #", "###"], "4": ["# #", "# #", "###", "  #", "  #"], "5": ["###", "#  ", "###", "  #", "###"],
+  "6": ["###", "#  ", "###", "# #", "###"], "7": ["###", "  #", "  #", "  #", "  #"], "8": ["###", "# #", "###", "# #", "###"],
+  "9": ["###", "# #", "###", "  #", "###"], ":": [" ", "#", " ", "#", " "],
+};
+let finaleStarted = false, finaleDim = 0.88; // how much the flowers dim while the finale is on screen
+function watchFinale() {
+  const io = new IntersectionObserver((es) => {
+    if (es.some((e) => e.isIntersecting) && !finaleStarted) { finaleStarted = true; io.disconnect(); startFinale(); }
+  }, { threshold: 0.55 });
+  io.observe($("#finale"));
+}
+
+async function startFinale() {
+  const { lines = [] } = letterData.finale || {};
+  const off = MUSIC.finale.offset, DROP = MUSIC.finale.dropAt;
+  $("#finale").scrollIntoView({ behavior: "smooth" });
+  $("#more").hidden = true;
+  fadeOut("letter", 3);
+  await sleep(600);
+  await playTrack("finale", 1.6, true);
+  // seconds into the original song; with no music, start the clock at 1:10
+  const raw = songClock("finale", 0);
+  const clock = () => raw() + off;
+  let li = 0, dropped = false, typingLine = null;
+  const box = $("#fboxtext");
+  const tick = () => {
+    const t = clock();
+    if (!dropped && li < lines.length && t >= lines[li].at) {
+      if (typing) skip = true;
+      const text = lines[li++].text;
+      const go = () => typeInto(box, "* " + text, { speed: 34, sound: (i, ch) => i % 2 === 0 && ch.trim() && blip(500) });
+      typingLine = (typingLine || Promise.resolve()).then(go);
+    }
+    if (!dropped && t >= DROP) { dropped = true; skip = true; drop(); return; }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function drop() {
+  const fl = $("#flash"); fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
+  $("#fbox").hidden = true;
+  finaleDim = 0.65;
+  canvas.classList.remove("pulse"); void canvas.offsetWidth; canvas.classList.add("pulse");
+  const cd = letterData.countdown;
+  $("#count").hidden = false;
+  $("#ctitle").textContent = cd.title || "";
+  $("#dlabels").innerHTML = [["days", 3.5], ["hrs", 13.5], ["min", 23.5], ["sec", 33.5]].map(([l, c]) => `<span style="left:${(c / 37) * 100}%">${l}</span>`).join("");
+  const target = new Date(cd.target).getTime();
+  const since = cd.since ? new Date(cd.since).getTime() : Date.now();
+  const total = Math.max(1, target - since);
+  const revealT = performance.now();
+  let prev = "";
+  const render = () => {
+    const left = Math.max(0, target - Date.now());
+    const d = Math.floor(left / 864e5), h = Math.floor(left / 36e5) % 24, m = Math.floor(left / 6e4) % 60, sec = Math.floor(left / 1e3) % 60;
+    const str = String(Math.min(d, 99)).padStart(2, "0") + ":" + String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
+    const k = clamp((performance.now() - revealT) / 1400, 0, 1); // assemble from bits
+    const rowsOut = [];
+    for (let r = 0; r < 5; r++) {
+      let line = "";
+      [...str].forEach((ch, ci) => {
+        const g = GLYPH[ch][r], secs = ci >= 9, changed = prev && prev[ci] !== ch;
+        let cell = "";
+        for (const px of g) {
+          if (px === " ") { cell += " "; continue; }
+          const settle = Math.random() < k && !(changed && Math.random() < 0.5);
+          cell += settle ? "█" : '<span class="b">' + (Math.random() < 0.5 ? "0" : "1") + "</span>";
+        }
+        line += (secs ? '<span class="s">' + cell + "</span>" : cell) + (ci < str.length - 1 ? " " : "");
+      });
+      rowsOut.push(line);
+    }
+    $("#digits").innerHTML = rowsOut.join("\n");
+    // the two of you, closing in
+    const N = 7, gap = Math.round(N * clamp(left / total, 0, 1));
+    $("#pair").innerHTML = left > 0 ? "🥓 " + "· ".repeat(gap) + '<span class="h">♥</span>' + " ·".repeat(gap) + " 🌱" : '🥓<span class="h">♥</span>🌱';
+    $("#csub").textContent = left > 0 ? "" : cd.doneText || "";
+    prev = str;
+  };
+  render();
+  let last = 0;
+  const loop = (now) => { if (now - last > (performance.now() - revealT < 1500 ? 60 : 250)) { last = now; render(); } requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+
+/* ================= go ================= */
+(async () => {
+  try { await Promise.race([document.fonts.ready, sleep(1500)]); } catch (e) {}
+  boot();
+})();
+</script>
+</body>
+</html>
